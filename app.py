@@ -1,10 +1,16 @@
-from dotenv import load_dotenv
 import os
 
+from dotenv import load_dotenv
+
 from langchain_openai import ChatOpenAI
-from prompt import sql_prompt
+from langchain_community.utilities import SQLDatabase
+from langchain_community.agent_toolkits import create_sql_agent
 
 load_dotenv()
+
+db = SQLDatabase.from_uri(
+    "mysql+pymysql://root:root123@localhost:3306/ecommerce"
+)
 
 llm = ChatOpenAI(
     model="deepseek/deepseek-chat-v3-0324",
@@ -13,12 +19,22 @@ llm = ChatOpenAI(
     temperature=0
 )
 
-chain = sql_prompt | llm
+agent = create_sql_agent(
+    llm=llm,
+    db=db,
+    agent_type="tool-calling",
+    verbose=True
+)
 
-question = input("Ask SQL Question: ")
+while True:
+    question = input("\nAsk: ")
 
-response = chain.invoke({
-    "question": question
-})
+    if question.lower() == "quit":
+        break
 
-print(response.content)
+    result = agent.invoke({
+        "input": question
+    })
+
+    print("\nAnswer:")
+    print(result["output"])
